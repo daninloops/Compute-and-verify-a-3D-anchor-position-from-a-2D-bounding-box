@@ -12,8 +12,9 @@ public class SlotInsertCondition : ICondition
     private readonly Transform _interactor;
     private readonly float     _insertRadius;
     private readonly float     _alignThreshold;
-
     private bool _wrongAlign;
+
+    
     private bool _wrongPosition;
 
     public event System.Action<string> OnWrongAction;
@@ -35,39 +36,28 @@ public class SlotInsertCondition : ICondition
     public void OnStepEnd()   { OnWrongAction = null; OnCorrectAction = null; }
 
     public bool Check()
+{
+    if (_slotTarget == null || _interactor == null) return false;
+
+    // TEMPORARILY comment out alignment check to test proximity only
+    // float alignDot = Vector3.Dot(_interactor.forward, _slotTarget.forward);
+    // bool  alignOk  = alignDot >= _alignThreshold;
+    // if (!alignOk) { ... return false; }
+
+    // Only check proximity
+    float dist  = Vector3.Distance(_interactor.position, _slotTarget.position);
+    bool  posOk = dist <= _insertRadius;
+
+    if (!posOk)
     {
-        if (_slotTarget == null || _interactor == null) return false;
-
-        // Check 1: interactor approaching from correct direction
-        float alignDot = Vector3.Dot(_interactor.forward, _slotTarget.forward);
-        bool  alignOk  = alignDot >= _alignThreshold;
-
-        if (!alignOk)
+        if (!_wrongPosition)
         {
-            if (!_wrongAlign)
-            {
-                _wrongAlign = true;
-                OnWrongAction?.Invoke("Align your hand with the slot direction  [Q/E to rotate interactor]");
-            }
-            return false;
+            _wrongPosition = true;
+            OnWrongAction?.Invoke("Slide your hand into the slot  [WASD to move]");
         }
-        else if (_wrongAlign) { _wrongAlign = false; OnCorrectAction?.Invoke(); }
-
-        // Check 2: interactor close to slot position
-        float dist  = Vector3.Distance(_interactor.position, _slotTarget.position);
-        bool  posOk = dist <= _insertRadius;
-
-        if (!posOk)
-        {
-            if (!_wrongPosition)
-            {
-                _wrongPosition = true;
-                OnWrongAction?.Invoke("Slide your hand into the slot  [WASD to move]");
-            }
-            return false;
-        }
-        else if (_wrongPosition) { _wrongPosition = false; OnCorrectAction?.Invoke(); }
-
-        return true;
+        return false;
     }
+    if (_wrongPosition) { _wrongPosition = false; OnCorrectAction?.Invoke(); }
+    return true;
+}
 }

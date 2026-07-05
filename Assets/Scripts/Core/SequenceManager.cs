@@ -18,17 +18,23 @@ public class SequenceManager : MonoBehaviour
 
     [Header("Interactor (EditorInteractorDriver or XRInteractorAdapter)")]
     public MonoBehaviour interactorInputMono;
+    [Header("Right Hand Interactor (for two hand hold)")]
+    public MonoBehaviour rightInteractorMono; // drag InteractorRight (EditorInteractorDriver, HandSide=Right)
 
     private IInteractorInput     _input;
+    private IInteractorInput _rightInput;
     private SequenceData         _data;
     private int                  _step       = -1;
     private string               _lastTarget = "";
     private TwistActionCondition _activeTwist;
+    
 
     // ─────────────────────────────────────────────────────────────────────
     void Start()
     {
         _input = interactorInputMono as IInteractorInput;
+        _rightInput = rightInteractorMono as IInteractorInput;
+// (no error if null — twohandhold will log it at build time)
         if (_input == null)
         {
             Debug.LogError("[SequenceManager] Interactor does not implement IInteractorInput.");
@@ -59,68 +65,71 @@ public class SequenceManager : MonoBehaviour
     }
 
     // ─────────────────────────────────────────────────────────────────────
-    void Update()
+   void Update()
+{
+    if (_step < 0 || _step >= _data.steps.Count) return;
+ 
+    ShapeTarget target = targetProvider.GetTargetByName(_data.steps[_step].target);
+    if (target == null) return;
+ 
+    string condition = _data.steps[_step].condition.ToLower();
+ 
+    bool isTwistAction = condition == "tighten"    || condition == "loosen"   ||
+                         condition == "capopen"     || condition == "capclose" ||
+                         condition == "screwaction";
+ 
+    bool isOrientationAction = condition == "facecamera"  || condition == "seamvertical" ||
+                               condition == "equatortilt" || condition == "labelup"      ||
+                               condition == "flatsurface" || condition == "screwalign";
+ 
+    bool isPositionAction = condition == "slotinsert"   || condition == "shelfplace" ||
+                        condition == "proximity"     || condition == "griphold"   ||
+                        condition == "twohandhold";  
+ 
+ 
+    if (isTwistAction)
     {
-        if (_step < 0 || _step >= _data.steps.Count) return;
-
-        ShapeTarget target = targetProvider.GetTargetByName(_data.steps[_step].target);
-        if (target == null) return;
-
-        string condition = _data.steps[_step].condition.ToLower();
-
-        bool isTwistAction = condition == "tighten"     || condition == "loosen"  ||
-                             condition == "capopen"      || condition == "capclose" ||
-                             condition == "screwaction";
-
-        bool isOrientationAction = condition == "facecamera"  || condition == "seamvertical" ||
-                                   condition == "equatortilt" || condition == "labelup"      ||
-                                   condition == "flatsurface" || condition == "screwalign";
-
-        bool isPositionAction = condition == "slotinsert" || condition == "shelfplace" ||
-                                condition == "proximity"  || condition == "griphold";
-
-        if (isTwistAction)
+        // E = clockwise, Q = counter-clockwise
+        Transform hand = (interactorInputMono as MonoBehaviour).transform;
+        if (Input.GetKey(KeyCode.E)) hand.Rotate(0, -90f * Time.deltaTime, 0, Space.World);
+        if (Input.GetKey(KeyCode.Q)) hand.Rotate(0,  90f * Time.deltaTime, 0, Space.World);
+ 
+        // Visually rotate object to match — negated so CW = visually CW
+        if (_activeTwist != null)
         {
-            // Q/E rotate the INTERACTOR (wrist twist)
-            // E = clockwise (negative Y in Unity), Q = counter-clockwise (positive Y)
-            Transform hand = (interactorInputMono as MonoBehaviour).transform;
-            if (Input.GetKey(KeyCode.E)) hand.Rotate(0, -90f * Time.deltaTime, 0, Space.World); // CW
-            if (Input.GetKey(KeyCode.Q)) hand.Rotate(0,  90f * Time.deltaTime, 0, Space.World); // CCW
-
-            // Visually rotate the object to match twist progress
-            // Negate AccumulatedDegrees so CW twist rotates the mesh CW visually
-            if (_activeTwist != null)
-            {
-                float targetY = -_activeTwist.AccumulatedDegrees;
-                Vector3 e = target.transform.localEulerAngles;
-                target.transform.localRotation = Quaternion.Euler(e.x, targetY, e.z);
-            }
-        }
-        else if (isOrientationAction)
-        {
-            // Q/E/Z/X rotate the TARGET object
-            // E = clockwise, Q = counter-clockwise (matches real-world convention)
-            if (Input.GetKey(KeyCode.E)) target.transform.Rotate(0,  90f * Time.deltaTime, 0, Space.World); // CW
-            if (Input.GetKey(KeyCode.Q)) target.transform.Rotate(0, -90f * Time.deltaTime, 0, Space.World); // CCW
-            if (Input.GetKey(KeyCode.Z)) target.transform.Rotate(0, 0,  45f * Time.deltaTime, Space.World);
-            if (Input.GetKey(KeyCode.X)) target.transform.Rotate(0, 0, -45f * Time.deltaTime, Space.World);
-        }
-        else if (isPositionAction)
-        {
-            // Interactor moves freely with WASD — no extra rotation needed here
-        }
-        else
-        {
-            // Default for any other condition type
-            if (Input.GetKey(KeyCode.E))         target.transform.Rotate(0,  90f * Time.deltaTime, 0, Space.World);
-            if (Input.GetKey(KeyCode.Q))         target.transform.Rotate(0, -90f * Time.deltaTime, 0, Space.World);
-            if (Input.GetKey(KeyCode.UpArrow))   target.transform.Rotate( 45f * Time.deltaTime, 0, 0, Space.World);
-            if (Input.GetKey(KeyCode.DownArrow)) target.transform.Rotate(-45f * Time.deltaTime, 0, 0, Space.World);
-            if (Input.GetKey(KeyCode.Z))         target.transform.Rotate(0, 0,  45f * Time.deltaTime, Space.World);
-            if (Input.GetKey(KeyCode.X))         target.transform.Rotate(0, 0, -45f * Time.deltaTime, Space.World);
+            float targetY = -_activeTwist.AccumulatedDegrees;
+            Vector3 e = target.transform.localEulerAngles;
+            target.transform.localRotation = Quaternion.Euler(e.x, targetY, e.z);
         }
     }
-
+    else if (isOrientationAction)
+    {
+        // Q/E = Y axis rotation (spin left/right)
+        // Up/Down = X axis rotation (tilt forward/back) — needed for labelup/flatsurface
+        // Z/X = Z axis rotation (roll)
+        if (Input.GetKey(KeyCode.E))         target.transform.Rotate(0,  90f * Time.deltaTime, 0, Space.World); // CW
+        if (Input.GetKey(KeyCode.Q))         target.transform.Rotate(0, -90f * Time.deltaTime, 0, Space.World); // CCW
+        if (Input.GetKey(KeyCode.UpArrow))   target.transform.Rotate( 45f * Time.deltaTime, 0, 0, Space.World); // tilt forward
+        if (Input.GetKey(KeyCode.DownArrow)) target.transform.Rotate(-45f * Time.deltaTime, 0, 0, Space.World); // tilt back
+        if (Input.GetKey(KeyCode.Z))         target.transform.Rotate(0, 0,  45f * Time.deltaTime, Space.World);
+        if (Input.GetKey(KeyCode.X))         target.transform.Rotate(0, 0, -45f * Time.deltaTime, Space.World);
+    }
+    else if (isPositionAction)
+    {
+        // Interactor moves freely with WASD via EditorInteractorDriver
+        // No extra rotation applied here
+    }
+    else
+    {
+        // Default for rotate, confirm, and any other condition
+        if (Input.GetKey(KeyCode.E))         target.transform.Rotate(0,  90f * Time.deltaTime, 0, Space.World);
+        if (Input.GetKey(KeyCode.Q))         target.transform.Rotate(0, -90f * Time.deltaTime, 0, Space.World);
+        if (Input.GetKey(KeyCode.UpArrow))   target.transform.Rotate( 45f * Time.deltaTime, 0, 0, Space.World);
+        if (Input.GetKey(KeyCode.DownArrow)) target.transform.Rotate(-45f * Time.deltaTime, 0, 0, Space.World);
+        if (Input.GetKey(KeyCode.Z))         target.transform.Rotate(0, 0,  45f * Time.deltaTime, Space.World);
+        if (Input.GetKey(KeyCode.X))         target.transform.Rotate(0, 0, -45f * Time.deltaTime, Space.World);
+    }
+}
     // ─────────────────────────────────────────────────────────────────────
     void GoToStep(int index)
     {
@@ -344,7 +353,30 @@ public class SequenceManager : MonoBehaviour
                 cond.OnWrongAction  += msg => { arrowController.SetCorrectionMode(true);  promptDisplay.ShowPrompt(msg); };
                 cond.OnCorrectAction += ()  => { arrowController.SetCorrectionMode(false); ShowPrompt(_data.steps[_step]); };
                 return cond;
+
             }
+            case "twohandhold":
+{
+    Transform anchorLeft  = target.transform.Find("AnchorLeft");
+    Transform anchorRight = target.transform.Find("AnchorRight");
+    if (anchorLeft  == null) Debug.LogError("[SequenceManager] No AnchorLeft on "  + target.name);
+    if (anchorRight == null) Debug.LogError("[SequenceManager] No AnchorRight on " + target.name);
+ 
+    IInteractorInput rightInput = rightInteractorMono as IInteractorInput;
+    if (rightInput == null)
+        Debug.LogError("[SequenceManager] rightInteractorMono must implement IInteractorInput!");
+ 
+    var cond = new TwoHandHoldCondition(
+        anchorLeft, anchorRight,
+        _input,     // left hand
+        rightInput, // right hand
+        0.5f, 1f);
+ 
+    cond.OnWrongAction  += msg => { arrowController.SetCorrectionMode(true);  promptDisplay.ShowPrompt(msg); };
+    cond.OnCorrectAction += ()  => { arrowController.SetCorrectionMode(false); ShowPrompt(_data.steps[_step]); };
+    return cond;
+}
+ 
 
             default:
                 Debug.LogWarning("[SequenceManager] Unknown condition: " + sd.condition);
@@ -376,6 +408,7 @@ public class SequenceManager : MonoBehaviour
             case "labelup":      msg = "Rotate " + sd.target + " so the label faces UP  [E=CW / Q=CCW / Z/X]"; break;
             case "flatsurface":  msg = "Tilt " + sd.target + " flat with base facing down  [Q/E/Z/X]"; break;
             case "slotinsert":   msg = "Align hand with slot then slide in  [Q/E to rotate, WASD to move]"; break;
+            case "twohandhold": msg = "Hold BOTH ends of " + sd.target + " — Left Shift + Right Shift to grip  [WASD = left hand, Arrows = right hand]"; break;
             case "shelfplace":   msg = "Move to the shelf zone  [WASD to move]"; break;
             default:             msg = sd.target; break;
         }

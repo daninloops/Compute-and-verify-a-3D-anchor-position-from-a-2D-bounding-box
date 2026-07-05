@@ -1,14 +1,8 @@
 {
   "steps": [
-    { "target": "Screw", "condition": "griphold",   "amount": 1 },
-    { "target": "Screw", "condition": "screwalign" },
-    { "target": "Screw", "condition": "tighten",    "amount": 360 },
-    { "target": "Screw", "condition": "loosen",     "amount": 360 },
-    { "target": "Bottle","condition": "labelup" },
-    { "target": "Bottle","condition": "capopen", "amount": 360 },
-{ "target": "Bottle","condition": "capclose","amount": 360 },
-{ "target": "Box", "condition": "flatsurface" },
-{ "target": "Key", "condition": "slotinsert" },
-{ "target": "Book", "condition": "shelfplace" }
+    {
+      "target": "Book",
+      "condition": "twohandhold"
+    }
   ]
 }
