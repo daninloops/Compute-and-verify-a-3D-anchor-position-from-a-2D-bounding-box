@@ -370,7 +370,7 @@ public class SequenceManager : MonoBehaviour
         anchorLeft, anchorRight,
         _input,     // left hand
         rightInput, // right hand
-        0.5f, 1f);
+        3f, 1f);
  
     cond.OnWrongAction  += msg => { arrowController.SetCorrectionMode(true);  promptDisplay.ShowPrompt(msg); };
     cond.OnCorrectAction += ()  => { arrowController.SetCorrectionMode(false); ShowPrompt(_data.steps[_step]); };

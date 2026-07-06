@@ -67,6 +67,12 @@ public class TwoHandHoldCondition : ICondition
     {
         if (_anchorLeft == null || _anchorRight == null ||
             _leftHand   == null || _rightHand   == null) return false;
+             // ADD THESE TEMPORARILY
+    float dL = Vector3.Distance(_leftHand.InteractorPosition,  _anchorLeft.position);
+    float dR = Vector3.Distance(_rightHand.InteractorPosition, _anchorRight.position);
+    Debug.Log("Left dist: " + dL.ToString("F2") + "  Right dist: " + dR.ToString("F2") + 
+              "  LGrip: " + _leftHand.GripPressed + "  RGrip: " + _rightHand.GripPressed);
+
 
         // ── Proximity: left hand near AnchorLeft ──────────────────────────
         float distLeft = Vector3.Distance(_leftHand.InteractorPosition, _anchorLeft.position);
@@ -95,6 +101,10 @@ public class TwoHandHoldCondition : ICondition
             return false;
         }
         else if (_warnedRight) { _warnedRight = false; OnCorrectAction?.Invoke(); }
+    
+        // Temporary — remove after testing
+
+
 
         // ── Grip: both must be held simultaneously ────────────────────────
         bool leftGrip  = _leftHand.GripPressed;

@@ -44,6 +44,11 @@ public class EditorInteractorDriver : MonoBehaviour, IInteractorInput
     // ─────────────────────────────────────────────────────────────────────
     void Update()
     {
+         // ADD THIS TEMPORARILY
+    if (Input.GetKey(KeyCode.LeftShift))
+        Debug.Log("LEFT SHIFT DETECTED on " + gameObject.name);
+    if (Input.GetKey(KeyCode.RightShift))
+        Debug.Log("RIGHT SHIFT DETECTED on " + gameObject.name);
         // Velocity
         Vector3 currentPosition = transform.position;
         _velocity     = (currentPosition - _lastPosition) / Time.deltaTime;
